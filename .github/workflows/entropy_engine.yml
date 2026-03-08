@@ -1,0 +1,52 @@
+﻿name: Entropy Engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      prediction_query:
+        description: Prediction query to analyze
+        required: true
+        type: string
+  schedule:
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  entropy-engine:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run entropy engine
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python main.py --query '${{ github.event.inputs.prediction_query }}'
+          else
+            python main.py --run-all
+          fi
+
+      - name: Commit and push updated logs
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "chore: update entropy engine logs"
+            git push
+          else
+            echo "No changes to commit."
+          fi
